@@ -1,0 +1,11 @@
+{
+  "name": "screenshare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Share one browser tab and its audio directly with another person.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node --build-sea sea-config.json"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "main": "server.js",
+  "output": "screenshare.exe",
+  "disableExperimentalSEAWarning": true,
+  "assets": {
+    "page.html": "page.html"
+  }
+}
