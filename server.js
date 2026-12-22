@@ -8,11 +8,11 @@ const { spawn } = require("child_process");
 function loadPage() {
   try {
     const sea = require("node:sea");
-    if (sea.isSea()) return sea.getAsset("page.html", "utf8");
+    if (sea.isSea()) return sea.getAsset("index.html", "utf8");
   } catch (err) {
     // Running from source, before the page is packed into an executable.
   }
-  return fs.readFileSync(path.join(__dirname, "page.html"), "utf8");
+  return fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 }
 
 const page = loadPage();

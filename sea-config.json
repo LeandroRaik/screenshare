@@ -3,6 +3,6 @@
   "output": "screenshare.exe",
   "disableExperimentalSEAWarning": true,
   "assets": {
-    "page.html": "page.html"
+    "index.html": "index.html"
   }
 }
