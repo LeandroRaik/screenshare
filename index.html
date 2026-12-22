@@ -41,6 +41,12 @@
     textarea, video { border: 3px double #b89b5e; border-radius: 2px; }
     footer { font-style: italic; }
     footer i { border-radius: 8px 8px 0 0; border-color: #b89b5e; }
+    #video { width: 100%; }
+    #controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    #session #controls button { min-width: 0; padding: 6px 12px; font-size: 15px; }
+    #volume { flex: 1; min-width: 60px; }
+    #player:fullscreen { display: flex; flex-direction: column; max-width: none; padding: 12px; background: #000; }
+    #player:fullscreen video { flex: 1; min-height: 0; margin: 0; border: 0; aspect-ratio: auto; }
   </style>
 </head>
 <body>
@@ -60,7 +66,15 @@
       <button id="pick-tab">Escolher o que compartilhar</button>
     </div>
     <p id="note" class="hidden">Sem áudio: só a imagem está sendo enviada.</p>
-    <video id="video" class="hidden" playsinline autoplay></video>
+    <div id="player" class="hidden" tabindex="0">
+      <video id="video" playsinline autoplay></video>
+      <div id="controls">
+        <button id="play">Pausar</button>
+        <button id="mute">Silenciar</button>
+        <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+        <button id="full">Tela cheia</button>
+      </div>
+    </div>
     <canvas id="bars" class="hidden" width="640" height="60" aria-hidden="true"></canvas>
     <label id="in-box">
       <span id="in-label"></span>
@@ -189,7 +203,7 @@
       if (pc) pc.close();
       stream = pc = video.srcObject = null;
       $("in").value = $("out").value = "";
-      toggle("video", false);
+      toggle("player", false);
       toggle("out-box", false);
       toggle("note", false);
       toggle("in-box", role === "watch");
@@ -204,7 +218,7 @@
       if (role) (audio = audio || new AudioContext()).resume();
       toggle("share-controls", role === "share");
       video.muted = role === "share";
-      video.controls = role === "watch";
+      toggle("controls", role === "watch");
       $("in-label").textContent = role === "share" ? "Cole a resposta aqui" : "Cole o código aqui";
       $("out-label").textContent = role === "share" ? "Envie este código" : "Envie esta resposta de volta";
       setStatus(role === "share" ? "Escolha o que compartilhar e ative o áudio na janela do navegador." :
@@ -298,7 +312,7 @@
       }
 
       stream = video.srcObject = picked;
-      toggle("video", true);
+      toggle("player", true);
       toggle("in-box", true);
       toggle("note", silent);
       if (!silent) startBars(picked);
@@ -331,7 +345,7 @@
         const conn = pc = connect();
         conn.ontrack = (event) => {
           video.srcObject = event.streams[0];
-          toggle("video", true);
+          toggle("player", true);
           if (event.track.kind === "audio") startBars(event.streams[0]);
         };
         await conn.setRemoteDescription(offer);
@@ -342,6 +356,36 @@
     }
 
     applyTheme();
+    function togglePlay() {
+      if (video.paused) video.play(); else video.pause();
+    }
+    function toggleMute() {
+      video.muted = !video.muted;
+    }
+    function toggleFull() {
+      if (document.fullscreenElement) document.exitFullscreen(); else $("player").requestFullscreen();
+    }
+    $("play").onclick = togglePlay;
+    $("mute").onclick = toggleMute;
+    $("full").onclick = toggleFull;
+    $("volume").oninput = () => {
+      video.volume = $("volume").value;
+      video.muted = false;
+    };
+    video.onplay = video.onpause = () => { $("play").textContent = video.paused ? "Continuar" : "Pausar"; };
+    video.onvolumechange = () => { $("mute").textContent = video.muted ? "Ativar som" : "Silenciar"; };
+    video.ondblclick = () => { if (role === "watch") toggleFull(); };
+    // Keyboard, while the player is focused: space, M and F.
+    $("player").onkeydown = (event) => {
+      if (role !== "watch" || event.target.tagName === "BUTTON") return;
+      const action = { " ": togglePlay, m: toggleMute, f: toggleFull }[event.key.toLowerCase()];
+      if (action) {
+        event.preventDefault();
+        action();
+      }
+    };
+    video.onclick = () => $("player").focus();
+
     $("shuffle").onclick = applyTheme;
     $("go-share").onclick = () => open("share");
     $("go-watch").onclick = () => open("watch");
