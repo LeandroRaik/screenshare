@@ -4,34 +4,64 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compartilhar tela</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
   <style>
     :root { --bg: #121410; --ink: #f4f2ea; --accent: #d6f26a; --accent-ink: #1a2208; }
     * { box-sizing: border-box; }
-    body { margin: 0 auto; max-width: 880px; padding: 32px 20px; background: var(--bg); color: var(--ink); font: 15px/1.45 "Segoe UI", sans-serif; }
-    h1 { margin: 0 0 4px; }
-    footer { margin-top: 32px; font-size: 13px; }
-    footer i { display: inline-block; width: 22px; height: 22px; margin-right: 4px; border: 1px solid var(--ink); border-radius: 50%; vertical-align: middle; }
-    button { font: inherit; font-weight: 650; cursor: pointer; padding: 11px 16px; margin: 0 8px 8px 0; border: 1px solid var(--ink); border-radius: 10px; background: var(--accent); color: var(--accent-ink); }
-    video { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 12px 0; background: #000; border-radius: 12px; }
-    textarea { width: 100%; height: 90px; margin: 6px 0; padding: 10px; border: 1px solid var(--ink); border-radius: 10px; background: transparent; color: inherit; font: 12px Consolas, monospace; }
-    label { display: block; margin: 8px 0; }
-    .hidden { display: none; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 56px 40px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; text-align: center; }
+    body > *:not(#frames), #session > * { width: 100%; max-width: 640px; }
+    h1 { margin: 0; font: 400 clamp(28px, 6vw, 42px)/1.15 Georgia, "Times New Roman", serif; }
+    p { margin: 0; }
+    #home { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    #session { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    button { font: inherit; font-weight: 600; cursor: pointer; min-width: 200px; padding: 12px 20px; border: 1px solid var(--ink); border-radius: 6px; background: var(--accent); color: var(--accent-ink); }
+    #session button { width: auto; }
+    #session #back { background: transparent; color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    video { display: block; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; }
+    textarea { display: block; width: 100%; height: 84px; margin: 8px 0 12px; padding: 12px; resize: none; border: 1px solid var(--ink); border-radius: 6px; background: transparent; color: inherit; font: 12px/1.4 Consolas, monospace; }
+    footer { font-size: 13px; }
+    footer i { display: inline-block; width: 16px; height: 16px; margin-right: 4px; border: 1px solid var(--ink); vertical-align: -3px; }
+    #frames { position: fixed; inset: 0; pointer-events: none; }
+    .hidden { display: none !important; }
+    label { margin: 0 8px; cursor: pointer; }
+    input { accent-color: var(--accent); }
+    #share-controls p { margin-bottom: 12px; }
+    #in-box { margin: 0; }
+    #shuffle { width: auto; min-width: 0; padding: 6px 14px; font-size: 13px; background: transparent; color: var(--ink); }
+    body, button { transition: background-color .5s, color .5s; }
+    button:hover { filter: brightness(1.08); }
+    @media (prefers-reduced-motion: reduce) { body, button { transition: none; } }
+    #art { height: auto; }
+    #bars { display: block; height: 60px; }
+    body { font-family: "IM Fell English", Georgia, serif; font-size: 18px; background-image: radial-gradient(ellipse at 50% 25%, rgba(255, 190, 110, .13), transparent 55%, rgba(0, 0, 0, .65)); }
+    h1 { font-family: "IM Fell English SC", Georgia, serif; font-size: clamp(34px, 7vw, 52px); }
+    h1::after { content: "❦"; display: block; font-size: 22px; color: #b89b5e; }
+    button, #session #back, #shuffle { font-family: "IM Fell English SC", Georgia, serif; font-weight: 400; border: 3px double #b89b5e; border-radius: 2px; }
+    textarea, video { border: 3px double #b89b5e; border-radius: 2px; }
+    footer { font-style: italic; }
+    footer i { border-radius: 8px 8px 0 0; border-color: #b89b5e; }
   </style>
 </head>
 <body>
+  <svg id="art" viewBox="0 0 640 100" aria-hidden="true"></svg>
   <h1>Compartilhar tela</h1>
-  <p id="status">Uma guia do navegador, com som, enviada direto para a outra pessoa.</p>
+  <p id="status">Uma guia, um app ou a tela, direto para a outra pessoa.</p>
 
   <div id="home">
-    <button id="go-share">Compartilhar uma guia</button>
+    <button id="go-share">Compartilhar</button>
     <button id="go-watch">Assistir</button>
   </div>
 
   <div id="session" class="hidden">
     <div id="share-controls">
-      <button id="pick-tab">Escolher guia</button>
+      <p><label><input type="radio" name="source" value="tab" checked> Guia do navegador</label>
+         <label><input type="radio" name="source" value="app"> App ou tela</label></p>
+      <button id="pick-tab">Escolher o que compartilhar</button>
     </div>
+    <p id="note" class="hidden">Sem áudio: só a imagem está sendo enviada.</p>
     <video id="video" class="hidden" playsinline autoplay></video>
+    <canvas id="bars" class="hidden" width="640" height="60" aria-hidden="true"></canvas>
     <label id="in-box">
       <span id="in-label"></span>
       <textarea id="in"></textarea>
@@ -45,6 +75,8 @@
   </div>
 
   <footer id="palette"></footer>
+  <button id="shuffle">Trocar cores</button>
+  <div id="frames"></div>
 
   <script>
     const $ = (id) => document.getElementById(id);
@@ -70,32 +102,96 @@
     };
     const readable = (bg) => contrast(bg, "#000000") > contrast(bg, "#ffffff") ? "#000000" : "#ffffff";
 
+    // Blend two colors: amount is how much of the first one to keep.
+    const mix = (a, b, amount) => "#" + [1, 3, 5].map((i) =>
+      Math.round(parseInt(a.slice(i, i + 2), 16) * amount + parseInt(b.slice(i, i + 2), 16) * (1 - amount))
+        .toString(16).padStart(2, "0")).join("");
+
     // One random combination each time the page loads.
+    function drawArt(colors) {
+      const pick = () => colors[Math.floor(Math.random() * colors.length)];
+      // A row of eight arched stained-glass windows.
+      $("art").innerHTML = Array.from({ length: 8 }, (_, i) => {
+        const glass = pick();
+        const rest = colors.filter((c) => c !== glass);
+        const gem = rest[Math.floor(Math.random() * rest.length)];
+        return `<g transform="translate(${i * 80})" stroke="#b89b5e" stroke-width="2">
+          <path d="M14 98V46Q14 14 40 2Q66 14 66 46V98Z" fill="${glass}"/>
+          <path d="M40 24L56 50L40 76L24 50Z" fill="${gem}"/>
+          <path d="M40 2V24M40 76V98M14 50H24M56 50H66" fill="none"/></g>`;
+      }).join("");
+    }
+
+    let audio = null;
+    let frame = 0;
+    let palette = [];
+
+    // Bars that follow the shared sound. The analyser only listens; it plays nothing.
+    function startBars(media) {
+      stopBars();
+      audio = audio || new AudioContext();
+      audio.resume();
+      const source = audio.createMediaStreamSource(media);
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 128;
+      source.connect(analyser);
+      const levels = new Uint8Array(analyser.frequencyBinCount);
+      const g = $("bars").getContext("2d");
+      toggle("bars", true);
+      (function draw() {
+        analyser.getByteFrequencyData(levels);
+        g.clearRect(0, 0, 640, 60);
+        for (let i = 0; i < 40; i++) {
+          const height = 2 + (levels[i] / 255) * 58;
+          g.fillStyle = palette[i % palette.length];
+          g.fillRect(i * 16 + 2, 60 - height, 12, height);
+        }
+        frame = requestAnimationFrame(draw);
+      })();
+    }
+
+    function stopBars() {
+      cancelAnimationFrame(frame);
+      toggle("bars", false);
+    }
+
     function applyTheme() {
       const [number, list] = COMBOS[Math.floor(Math.random() * COMBOS.length)];
       const colors = list.split(" ").map((c) => "#" + c);
-      const bg = colors[Math.floor(Math.random() * colors.length)];
-      const others = colors.filter((c) => c !== bg).sort((a, b) => contrast(bg, b) - contrast(bg, a));
-      const ink = contrast(bg, others[0]) >= 4.5 ? others[0] : readable(bg);
-      const accent = others[others.length - 1];
-      const vars = { bg, ink, accent, "accent-ink": readable(accent) };
+      // Candlelit look: the darkest color, deepened, behind parchment text.
+      const byLight = [...colors].sort((x, y) => luminance(x) - luminance(y));
+      const bg = mix(byLight[0], "#120d0a", 0.25);
+      const accent = byLight[byLight.length - 1];
+      const others = [...byLight].reverse();
+      palette = others;
+      drawArt(colors);
+      const vars = { bg, ink: "#eadcbc", accent, "accent-ink": readable(accent) };
       for (const [name, value] of Object.entries(vars)) {
         document.documentElement.style.setProperty("--" + name, value);
       }
+      // One 6px frame per color, with the background color outermost so it stays visible.
+      $("frames").style.boxShadow = ["#0b0807", ...others]
+        .map((c, i) => `inset 0 0 0 ${(i + 1) * 6}px ${c}`).join(", ");
       $("palette").innerHTML = colors.map((c) => `<i style="background:${c}"></i>`).join("") +
         ` Sanzo Wada, combinação ${number}`;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        $("frames").animate([{ transform: "scale(1.08)", opacity: 0 }, { transform: "none", opacity: 1 }],
+          { duration: 600, easing: "ease-out" });
+      }
     }
 
     const setStatus = (text) => { $("status").textContent = text; };
     const toggle = (id, visible) => $(id).classList.toggle("hidden", !visible);
 
     function reset() {
+      stopBars();
       if (stream) stream.getTracks().forEach((track) => track.stop());
       if (pc) pc.close();
       stream = pc = video.srcObject = null;
       $("in").value = $("out").value = "";
       toggle("video", false);
       toggle("out-box", false);
+      toggle("note", false);
       toggle("in-box", role === "watch");
     }
 
@@ -104,14 +200,16 @@
       reset();
       toggle("home", !role);
       toggle("session", !!role);
+      toggle("art", !role);
+      if (role) (audio = audio || new AudioContext()).resume();
       toggle("share-controls", role === "share");
       video.muted = role === "share";
       video.controls = role === "watch";
       $("in-label").textContent = role === "share" ? "Cole a resposta aqui" : "Cole o código aqui";
       $("out-label").textContent = role === "share" ? "Envie este código" : "Envie esta resposta de volta";
-      setStatus(role === "share" ? "Escolha uma guia e ative Compartilhar áudio da guia." :
+      setStatus(role === "share" ? "Escolha o que compartilhar e ative o áudio na janela do navegador." :
         role === "watch" ? "Cole o código da outra pessoa." :
-        "Uma guia do navegador, com som, enviada direto para a outra pessoa.");
+        "Uma guia, um app ou a tela, direto para a outra pessoa.");
     }
 
     function connect() {
@@ -178,20 +276,23 @@
 
     async function pickTab() {
       reset();
+      const app = document.querySelector("[name=source]:checked").value === "app";
       let picked;
       try {
         picked = await navigator.mediaDevices.getDisplayMedia({
-          video: { displaySurface: "browser" },
+          video: { displaySurface: app ? "window" : "browser" },
           audio: true,
-          monitorTypeSurfaces: "exclude",
+          monitorTypeSurfaces: app ? "include" : "exclude",
           selfBrowserSurface: "exclude",
           surfaceSwitching: "include",
-          systemAudio: "exclude"
+          systemAudio: app ? "include" : "exclude",
+          windowAudio: "window"
         });
       } catch (err) {
-        return setStatus("A escolha da guia foi cancelada.");
+        return setStatus("A escolha foi cancelada.");
       }
-      if (!picked.getAudioTracks().length) {
+      const silent = !picked.getAudioTracks().length;
+      if (!app && silent) {
         picked.getTracks().forEach((track) => track.stop());
         return setStatus("Sem áudio. Escolha a guia de novo e ative Compartilhar áudio da guia.");
       }
@@ -199,6 +300,8 @@
       stream = video.srcObject = picked;
       toggle("video", true);
       toggle("in-box", true);
+      toggle("note", silent);
+      if (!silent) startBars(picked);
       stream.getVideoTracks()[0].onended = () => {
         reset();
         setStatus("O compartilhamento terminou.");
@@ -229,6 +332,7 @@
         conn.ontrack = (event) => {
           video.srcObject = event.streams[0];
           toggle("video", true);
+          if (event.track.kind === "audio") startBars(event.streams[0]);
         };
         await conn.setRemoteDescription(offer);
         await publish(conn);
@@ -238,6 +342,7 @@
     }
 
     applyTheme();
+    $("shuffle").onclick = applyTheme;
     $("go-share").onclick = () => open("share");
     $("go-watch").onclick = () => open("watch");
     $("back").onclick = () => open("");
