@@ -259,10 +259,14 @@
     }
 
     async function decode(code, type) {
-      const bytes = Uint8Array.from(atob(code.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+      const bytes = Uint8Array.from(atob(code.replace(/[^A-Za-z0-9+/=]/g, "")), (c) => c.charCodeAt(0));
       const plain = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
       const data = JSON.parse(await new Response(plain).text());
-      if (data.type !== type) throw new Error("wrong code");
+      if (data.type !== type) {
+        throw new Error(type === "answer"
+          ? "Você colou o código de envio. Cole a resposta que a outra pessoa gerou."
+          : "Você colou uma resposta. Cole o código de quem está compartilhando.");
+      }
       return data;
     }
 
@@ -351,7 +355,10 @@
         await conn.setRemoteDescription(offer);
         await publish(conn);
       } catch (err) {
-        setStatus("Não deu para usar esse código. Cole o código inteiro.");
+        console.error(err);
+        setStatus(err.message.startsWith("Você") ? err.message :
+          err.name === "InvalidStateError" ? "Esse código não vale mais. Recomece dos dois lados." :
+          `Código incompleto ou de uma versão antiga (${text.length} caracteres colados).`);
       }
     }
 
