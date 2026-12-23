@@ -211,6 +211,7 @@
 
     function open(newRole) {
       role = newRole;
+      lastCode = "";
       reset();
       toggle("home", !role);
       toggle("session", !!role);
@@ -294,6 +295,7 @@
 
     async function pickTab() {
       reset();
+      lastCode = "";
       const app = document.querySelector("[name=source]:checked").value === "app";
       let picked;
       try {
@@ -335,11 +337,15 @@
     }
 
     // Runs as soon as a code or reply is pasted.
+    let lastCode = "";
     async function useCode() {
       const text = $("in").value.trim();
-      if (!text) return;
+      if (!text || text === lastCode) return; // never process the same paste twice
+      lastCode = text;
       try {
         if (role === "share") {
+          // A reply was already accepted: ignore further pastes.
+          if (pc.signalingState === "stable") return;
           await pc.setRemoteDescription(await decode(text, "answer"));
           return;
         }
@@ -357,7 +363,7 @@
       } catch (err) {
         console.error(err);
         setStatus(err.message.startsWith("Você") ? err.message :
-          err.name === "InvalidStateError" ? "Esse código não vale mais. Recomece dos dois lados." :
+          err.name === "InvalidStateError" ? "A página já estava usando um código. Aperte Parar / Voltar nos dois lados." :
           `Código incompleto ou de uma versão antiga (${text.length} caracteres colados).`);
       }
     }
