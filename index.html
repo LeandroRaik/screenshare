@@ -79,6 +79,7 @@
     <label id="in-box">
       <span id="in-label"></span>
       <textarea id="in"></textarea>
+      <button id="confirm">Confirmar</button>
     </label>
     <div id="out-box" class="hidden">
       <span id="out-label"></span>
@@ -90,7 +91,7 @@
 
   <footer id="palette"></footer>
   <button id="shuffle">Trocar cores</button>
-  <footer>Versão 1.1.0</footer>
+  <footer>Versão 1.2.0</footer>
   <div id="frames"></div>
 
   <script>
@@ -212,7 +213,6 @@
 
     function open(newRole) {
       role = newRole;
-      lastCode = "";
       reset();
       toggle("home", !role);
       toggle("session", !!role);
@@ -296,7 +296,6 @@
 
     async function pickTab() {
       reset();
-      lastCode = "";
       const app = document.querySelector("[name=source]:checked").value === "app";
       let picked;
       try {
@@ -337,16 +336,15 @@
       }
     }
 
-    // Runs as soon as a code or reply is pasted.
-    let lastCode = "";
+    // Runs when Confirmar is pressed.
     async function useCode() {
       const text = $("in").value.trim();
-      if (!text || text === lastCode) return; // never process the same paste twice
-      lastCode = text;
+      if (!text) return setStatus("Cole o texto antes de confirmar.");
+      $("confirm").disabled = true;
       try {
         if (role === "share") {
           // A reply was already accepted: ignore further pastes.
-          if (pc.signalingState === "stable") return;
+          if (pc.signalingState === "stable") return; // already accepted
           await pc.setRemoteDescription(await decode(text, "answer"));
           return;
         }
@@ -406,7 +404,13 @@
     $("back").onclick = () => open("");
     $("pick-tab").onclick = pickTab;
     $("copy").onclick = copy;
-    $("in").oninput = useCode;
+    $("confirm").onclick = async () => {
+      try {
+        await useCode();
+      } finally {
+        $("confirm").disabled = false;
+      }
+    };
   </script>
 </body>
 </html>
