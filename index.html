@@ -91,7 +91,7 @@
 
   <footer id="palette"></footer>
   <button id="shuffle">Trocar cores</button>
-  <footer>Versão 1.2.0</footer>
+  <footer>Versão 1.3.0</footer>
   <div id="frames"></div>
 
   <script>
@@ -329,6 +329,12 @@
 
       const conn = pc = connect();
       stream.getTracks().forEach((track) => conn.addTrack(track, stream));
+      // Offer only VP8 and Opus, which keeps the code short enough to send in one message.
+      for (const transceiver of conn.getTransceivers()) {
+        const { kind } = transceiver.sender.track;
+        transceiver.setCodecPreferences(RTCRtpReceiver.getCapabilities(kind).codecs
+          .filter((c) => /\/(vp8|rtx|opus)$/i.test(c.mimeType)));
+      }
       try {
         await publish(conn);
       } catch (err) {
