@@ -47,6 +47,7 @@
     #volume { flex: 1; min-width: 60px; }
     #player:fullscreen { display: flex; flex-direction: column; max-width: none; padding: 12px; background: #000; }
     #player:fullscreen video { flex: 1; min-height: 0; margin: 0; border: 0; aspect-ratio: auto; }
+    #in, #out { display: block; width: 100%; margin: 8px 0 12px; padding: 10px; text-align: center; text-transform: uppercase; letter-spacing: .25em; font: 28px Consolas, monospace; color: inherit; background: transparent; border: 3px double #b89b5e; }
   </style>
 </head>
 <body>
@@ -76,14 +77,14 @@
       </div>
     </div>
     <canvas id="bars" class="hidden" width="640" height="60" aria-hidden="true"></canvas>
-    <label id="in-box">
-      <span id="in-label"></span>
-      <textarea id="in"></textarea>
-      <button id="confirm">Confirmar</button>
-    </label>
+    <div id="in-box">
+      <p>Digite o código da sala</p>
+      <input id="in" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Código da sala">
+      <button id="confirm">Entrar</button>
+    </div>
     <div id="out-box" class="hidden">
-      <span id="out-label"></span>
-      <textarea id="out" readonly></textarea>
+      <p>Envie este código da sala</p>
+      <input id="out" readonly aria-label="Código da sala">
       <button id="copy">Copiar</button>
     </div>
     <button id="back">Parar / Voltar</button>
@@ -91,13 +92,14 @@
 
   <footer id="palette"></footer>
   <button id="shuffle">Trocar cores</button>
-  <footer>Versão 1.4.0</footer>
+  <footer>Versão 2.0.0</footer>
   <div id="frames"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const video = $("video");
-    let pc = null;
+    let peer = null;
     let stream = null;
     let role = "";
 
@@ -202,8 +204,8 @@
     function reset() {
       stopBars();
       if (stream) stream.getTracks().forEach((track) => track.stop());
-      if (pc) pc.close();
-      stream = pc = video.srcObject = null;
+      if (peer) peer.destroy(); // closes the other side too
+      stream = peer = video.srcObject = null;
       $("in").value = $("out").value = "";
       toggle("player", false);
       toggle("out-box", false);
@@ -221,80 +223,108 @@
       toggle("share-controls", role === "share");
       video.muted = role === "share";
       toggle("controls", role === "watch");
-      $("in-label").textContent = role === "share" ? "Cole a resposta aqui" : "Cole o código aqui";
-      $("out-label").textContent = role === "share" ? "Envie este código" : "Envie esta resposta de volta";
+      $("confirm").disabled = false;
       setStatus(role === "share" ? "Escolha o que compartilhar e ative o áudio na janela do navegador." :
-        role === "watch" ? "Cole o código da outra pessoa." :
+        role === "watch" ? "Digite o código que você recebeu." :
         "Uma guia, um app ou a tela, direto para a outra pessoa.");
     }
 
-    function connect() {
-      const conn = new RTCPeerConnection({ iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun.cloudflare.com:3478" }
-      ] });
-      conn.onconnectionstatechange = () => {
+    // The PeerJS public server only introduces the two browsers; video goes between them.
+    const PREFIX = "wada-tela-";
+    const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const OPTIONS = { config: { iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" }
+    ] } };
+    const roomCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)),
+      (n) => ALPHABET[n % ALPHABET.length]).join("");
+
+    function newPeer(id) {
+      const created = new Peer(id, OPTIONS);
+      created.on("error", (err) => {
+        if (created !== peer) return;
+        $("confirm").disabled = false;
+        setStatus(err.type === "peer-unavailable"
+          ? "Sala não encontrada. Confira o código."
+          : `Erro de conexão (${err.type}). Aperte Parar / Voltar e tente de novo.`);
+      });
+      return created;
+    }
+
+    function watchState(call) {
+      call.peerConnection.addEventListener("connectionstatechange", () => {
         const messages = {
           connecting: "Conectando…",
           connected: "Conectado.",
           disconnected: "A conexão caiu.",
-          failed: "Não foi possível conectar os dois computadores diretamente. A rede de um deles pode estar bloqueando a conexão direta."
+          failed: "Não foi possível conectar diretamente. A rede de um dos dois pode estar bloqueando."
         };
-        if (messages[conn.connectionState]) setStatus(messages[conn.connectionState]);
-      };
-      return conn;
+        const state = call.peerConnection && call.peerConnection.connectionState;
+        if (messages[state]) setStatus(messages[state]);
+      });
     }
 
-    // Wait until all network addresses are in the description (8 s at most).
-    function waitForIce(conn) {
-      return new Promise((resolve) => {
-        if (conn.iceGatheringState === "complete") return resolve();
-        setTimeout(resolve, 8000);
-        conn.addEventListener("icegatheringstatechange", () => {
-          if (conn.iceGatheringState === "complete") resolve();
+    // Sharer: open a room and send the stream to one viewer.
+    function host() {
+      const code = roomCode();
+      const me = peer = newPeer(PREFIX + code);
+      let viewer = null;
+      setStatus("Criando a sala…");
+      me.on("open", () => {
+        $("out").value = code;
+        toggle("out-box", true);
+        setStatus("Envie o código da sala para a outra pessoa.");
+      });
+      me.on("connection", (link) => {
+        link.on("open", () => {
+          if (viewer && viewer.open) return link.close(); // one viewer at a time
+          viewer = link;
+          const call = me.call(link.peer, stream);
+          watchState(call);
+          link.on("close", () => {
+            call.close();
+            if (me === peer) setStatus("A outra pessoa saiu. O código continua valendo.");
+          });
         });
       });
     }
 
-    // Codes are gzipped JSON in base64.
-    async function encode(data) {
-      const zipped = new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream("gzip"));
-      const bytes = new Uint8Array(await new Response(zipped).arrayBuffer());
-      return btoa(String.fromCharCode(...bytes));
-    }
-
-    async function decode(code, type) {
-      const bytes = Uint8Array.from(atob(code.replace(/[^A-Za-z0-9+/=]/g, "")), (c) => c.charCodeAt(0));
-      const plain = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      const data = JSON.parse(await new Response(plain).text());
-      if (data.type !== type) {
-        throw new Error(type === "answer"
-          ? "Você colou o código de envio. Cole a resposta que a outra pessoa gerou."
-          : "Você colou uma resposta. Cole o código de quem está compartilhando.");
-      }
-      return data;
+    // Viewer: join the room and wait for the stream.
+    function join() {
+      const code = $("in").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length !== 8) return setStatus("O código tem 8 caracteres.");
+      if (peer) peer.destroy();
+      $("confirm").disabled = true;
+      const me = peer = newPeer();
+      setStatus("Procurando a sala…");
+      me.on("open", () => {
+        const link = me.connect(PREFIX + code);
+        link.on("close", () => {
+          if (me !== peer) return;
+          reset();
+          $("confirm").disabled = false;
+          setStatus("A sala foi fechada ou já tem alguém assistindo.");
+        });
+      });
+      me.on("call", (call) => {
+        call.on("stream", (remote) => {
+          video.srcObject = remote;
+          toggle("player", true);
+          toggle("in-box", false);
+          if (remote.getAudioTracks().length) startBars(remote);
+        });
+        call.answer();
+        watchState(call);
+      });
     }
 
     async function copy() {
       try {
         await navigator.clipboard.writeText($("out").value);
-        setStatus(role === "share" ? "Código copiado. Envie e depois cole a resposta." : "Resposta copiada. Envie de volta.");
+        setStatus("Código copiado.");
       } catch (err) {
         $("out").select();
-        setStatus("Clique em Copiar ou copie o texto selecionado.");
       }
-    }
-
-    async function publish(conn) {
-      setStatus("Preparando o código…");
-      await conn.setLocalDescription();
-      await waitForIce(conn);
-      const { type, sdp } = conn.localDescription;
-      const code = await encode({ type, sdp });
-      if (conn !== pc) return; // stopped while we were waiting
-      $("out").value = code;
-      toggle("out-box", true);
-      await copy();
     }
 
     async function pickTab() {
@@ -322,7 +352,6 @@
 
       stream = video.srcObject = picked;
       toggle("player", true);
-      toggle("in-box", true);
       toggle("note", silent);
       if (!silent) startBars(picked);
       stream.getVideoTracks()[0].onended = () => {
@@ -330,50 +359,7 @@
         setStatus("O compartilhamento terminou.");
       };
 
-      const conn = pc = connect();
-      stream.getTracks().forEach((track) => conn.addTrack(track, stream));
-      // Offer only VP8 and Opus, which keeps the code short enough to send in one message.
-      for (const transceiver of conn.getTransceivers()) {
-        const { kind } = transceiver.sender.track;
-        transceiver.setCodecPreferences(RTCRtpReceiver.getCapabilities(kind).codecs
-          .filter((c) => /\/(vp8|rtx|opus)$/i.test(c.mimeType)));
-      }
-      try {
-        await publish(conn);
-      } catch (err) {
-        if (conn === pc) setStatus("Não foi possível preparar a conexão.");
-      }
-    }
-
-    // Runs when Confirmar is pressed.
-    async function useCode() {
-      const text = $("in").value.trim();
-      if (!text) return setStatus("Cole o texto antes de confirmar.");
-      $("confirm").disabled = true;
-      try {
-        if (role === "share") {
-          // A reply was already accepted: ignore further pastes.
-          if (pc.signalingState === "stable") return; // already accepted
-          await pc.setRemoteDescription(await decode(text, "answer"));
-          return;
-        }
-        const offer = await decode(text, "offer");
-        reset();
-        $("in").value = text;
-        const conn = pc = connect();
-        conn.ontrack = (event) => {
-          video.srcObject = event.streams[0];
-          toggle("player", true);
-          if (event.track.kind === "audio") startBars(event.streams[0]);
-        };
-        await conn.setRemoteDescription(offer);
-        await publish(conn);
-      } catch (err) {
-        console.error(err);
-        setStatus(err.message.startsWith("Você") ? err.message :
-          err.name === "InvalidStateError" ? "A página já estava usando um código. Aperte Parar / Voltar nos dois lados." :
-          `Código incompleto ou de uma versão antiga (${text.length} caracteres colados).`);
-      }
+      host();
     }
 
     applyTheme();
@@ -413,13 +399,8 @@
     $("back").onclick = () => open("");
     $("pick-tab").onclick = pickTab;
     $("copy").onclick = copy;
-    $("confirm").onclick = async () => {
-      try {
-        await useCode();
-      } finally {
-        $("confirm").disabled = false;
-      }
-    };
+    $("confirm").onclick = join;
+    $("in").onkeydown = (event) => { if (event.key === "Enter") join(); };
   </script>
 </body>
 </html>
