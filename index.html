@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compartilhar tela</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Share+Tech+Mono&display=swap">
   <style>
-    :root { --bg: #121410; --ink: #f4f2ea; --accent: #d6f26a; --accent-ink: #1a2208; }
+    :root { --line: #b89b5e; --bg: #121410; --ink: #f4f2ea; --accent: #d6f26a; --accent-ink: #1a2208; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 56px 40px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; text-align: center; }
     body > *:not(#frames), #session > * { width: 100%; max-width: 640px; }
@@ -36,21 +36,42 @@
     #bars { display: block; height: 60px; }
     body { font-family: "IM Fell English", Georgia, serif; font-size: 18px; background-image: radial-gradient(ellipse at 50% 25%, rgba(255, 190, 110, .13), transparent 55%, rgba(0, 0, 0, .65)); }
     h1 { font-family: "IM Fell English SC", Georgia, serif; font-size: clamp(34px, 7vw, 52px); }
-    h1::after { content: "❦"; display: block; font-size: 22px; color: #b89b5e; }
-    button, #session #back, #shuffle { font-family: "IM Fell English SC", Georgia, serif; font-weight: 400; border: 3px double #b89b5e; border-radius: 2px; }
-    textarea, video { border: 3px double #b89b5e; border-radius: 2px; }
+    h1::after { content: "❦"; display: block; font-size: 22px; color: var(--line); }
+    button, #session #back, #shuffle { font-family: "IM Fell English SC", Georgia, serif; font-weight: 400; border: 3px double var(--line); border-radius: 2px; }
+    textarea, video { border: 3px double var(--line); border-radius: 2px; }
     footer { font-style: italic; }
-    footer i { border-radius: 8px 8px 0 0; border-color: #b89b5e; }
+    footer i { border-radius: 8px 8px 0 0; border-color: var(--line); }
     #video { width: 100%; }
     #controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
     #session #controls button { min-width: 0; padding: 6px 12px; font-size: 15px; }
     #volume { flex: 1; min-width: 60px; }
     #player:fullscreen { display: flex; flex-direction: column; max-width: none; padding: 12px; background: #000; }
     #player:fullscreen video { flex: 1; min-height: 0; margin: 0; border: 0; aspect-ratio: auto; }
-    #in, #out { display: block; width: 100%; margin: 8px 0 12px; padding: 10px; text-align: center; text-transform: uppercase; letter-spacing: .25em; font: 28px Consolas, monospace; color: inherit; background: transparent; border: 3px double #b89b5e; }
+    #in, #out { display: block; width: 100%; margin: 8px 0 12px; padding: 10px; text-align: center; text-transform: uppercase; letter-spacing: .25em; font: 28px Consolas, monospace; color: inherit; background: transparent; border: 3px double var(--line); }
+    #rain { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; z-index: -1; opacity: .4; }
+    body > #rain { width: 100%; max-width: none; }
+    body > #shuffle { width: auto; }
+    #themes { display: flex; justify-content: center; gap: 8px; }
+    #themes button, #shuffle { min-width: 0; width: auto; padding: 6px 16px; font-size: 14px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; }
+    #themes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    #session { padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: rgba(0, 0, 0, .5); backdrop-filter: blur(6px); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+    button { border-radius: 8px; transition: transform .15s, box-shadow .15s, filter .15s; }
+    button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0, 0, 0, .4); }
+    #allow-box button { margin: 8px 4px 0; }
+    [data-theme="matrix"] body { font-family: "Share Tech Mono", Consolas, monospace; background-image: none; }
+    [data-theme="matrix"] h1, [data-theme="matrix"] button { font-family: "Share Tech Mono", Consolas, monospace !important; }
+    [data-theme="matrix"] h1 { text-shadow: 0 0 14px #00e65c; }
+    [data-theme="matrix"] :is(#art, #frames, #palette, #shuffle, h1::after) { display: none; }
+    [data-theme="matrix"] h1::after { content: none; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
   </style>
 </head>
 <body>
+  <canvas id="rain" class="hidden" aria-hidden="true"></canvas>
+  <div id="themes">
+    <button id="theme-wada">Wada</button>
+    <button id="theme-matrix">Matrix</button>
+  </div>
   <svg id="art" viewBox="0 0 640 100" aria-hidden="true"></svg>
   <h1>Compartilhar tela</h1>
   <p id="status">Uma guia, um app ou a tela, direto para a outra pessoa.</p>
@@ -79,8 +100,13 @@
     <canvas id="bars" class="hidden" width="640" height="60" aria-hidden="true"></canvas>
     <div id="in-box">
       <p>Digite o código da sala</p>
-      <input id="in" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Código da sala">
+      <input id="in" maxlength="12" autocomplete="off" inputmode="numeric" aria-label="Código da sala">
       <button id="confirm">Entrar</button>
+    </div>
+    <div id="allow-box" class="hidden">
+      <p>Alguém quer assistir. É quem você convidou?</p>
+      <button id="allow">Permitir</button>
+      <button id="deny">Recusar</button>
     </div>
     <div id="out-box" class="hidden">
       <p>Envie este código da sala</p>
@@ -92,7 +118,7 @@
 
   <footer id="palette"></footer>
   <button id="shuffle">Trocar cores</button>
-  <footer>Versão 2.0.0</footer>
+  <footer>Versão 3.0.0</footer>
   <div id="frames"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -173,7 +199,7 @@
       toggle("bars", false);
     }
 
-    function applyTheme() {
+    function applyWada() {
       const [number, list] = COMBOS[Math.floor(Math.random() * COMBOS.length)];
       const colors = list.split(" ").map((c) => "#" + c);
       // Candlelit look: the darkest color, deepened, behind parchment text.
@@ -210,6 +236,7 @@
       toggle("player", false);
       toggle("out-box", false);
       toggle("note", false);
+      toggle("allow-box", false);
       toggle("in-box", role === "watch");
     }
 
@@ -231,18 +258,20 @@
 
     // The PeerJS public server only introduces the two browsers; video goes between them.
     const PREFIX = "wada-tela-";
-    const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     const OPTIONS = { config: { iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun.cloudflare.com:3478" }
     ] } };
-    const roomCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)),
-      (n) => ALPHABET[n % ALPHABET.length]).join("");
+    const roomCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, "0");
 
     function newPeer(id) {
       const created = new Peer(id, OPTIONS);
       created.on("error", (err) => {
         if (created !== peer) return;
+        if (err.type === "unavailable-id") { // code already in use: pick another
+          created.destroy();
+          return host();
+        }
         $("confirm").disabled = false;
         setStatus(err.type === "peer-unavailable"
           ? "Sala não encontrada. Confira o código."
@@ -277,13 +306,23 @@
       });
       me.on("connection", (link) => {
         link.on("open", () => {
-          if (viewer && viewer.open) return link.close(); // one viewer at a time
+          if (viewer && viewer.open) return link.close(); // one request or viewer at a time
           viewer = link;
-          const call = me.call(link.peer, stream);
-          watchState(call);
+          let call = null;
+          toggle("allow-box", true);
+          setStatus("Pedido para assistir.");
+          $("allow").onclick = () => {
+            toggle("allow-box", false);
+            call = me.call(link.peer, stream);
+            watchState(call);
+          };
+          $("deny").onclick = () => link.close();
           link.on("close", () => {
-            call.close();
-            if (me === peer) setStatus("A outra pessoa saiu. O código continua valendo.");
+            if (call) call.close();
+            if (viewer === link) viewer = null;
+            if (me !== peer) return;
+            toggle("allow-box", false);
+            setStatus("Ninguém assistindo. O código continua valendo.");
           });
         });
       });
@@ -291,19 +330,20 @@
 
     // Viewer: join the room and wait for the stream.
     function join() {
-      const code = $("in").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (code.length !== 8) return setStatus("O código tem 8 caracteres.");
+      const code = $("in").value.replace(/\D/g, "");
+      if (code.length !== 4) return setStatus("O código tem 4 números.");
       if (peer) peer.destroy();
       $("confirm").disabled = true;
       const me = peer = newPeer();
       setStatus("Procurando a sala…");
       me.on("open", () => {
         const link = me.connect(PREFIX + code);
+        link.on("open", () => setStatus("Aguardando a outra pessoa permitir…"));
         link.on("close", () => {
           if (me !== peer) return;
           reset();
           $("confirm").disabled = false;
-          setStatus("A sala foi fechada ou já tem alguém assistindo.");
+          setStatus("Pedido recusado, sala fechada ou ocupada.");
         });
       });
       me.on("call", (call) => {
@@ -362,7 +402,57 @@
       host();
     }
 
-    applyTheme();
+    // Falling code, drawn live (Matrix theme only).
+    const rain = $("rain");
+    const pen = rain.getContext("2d");
+    let drops = [];
+    let rainTimer = 0;
+    function drawRain() {
+      if (rain.width !== innerWidth || rain.height !== innerHeight) {
+        rain.width = innerWidth;
+        rain.height = innerHeight;
+        drops = Array.from({ length: Math.ceil(innerWidth / 16) }, () => Math.random() * -50);
+      }
+      pen.fillStyle = "rgba(2, 10, 4, 0.12)"; // fades the older characters
+      pen.fillRect(0, 0, rain.width, rain.height);
+      pen.font = "16px monospace";
+      drops.forEach((row, i) => {
+        const char = String.fromCharCode(0x30a0 + Math.floor(Math.random() * 96));
+        pen.fillStyle = Math.random() < 0.05 ? "#d8ffe0" : "#00e65c";
+        pen.fillText(char, i * 16, row * 16);
+        drops[i] = row * 16 > rain.height && Math.random() > 0.975 ? 0 : row + 1;
+      });
+    }
+
+    function setTheme(name) {
+      const matrix = name === "matrix";
+      const root = document.documentElement;
+      root.dataset.theme = name;
+      clearInterval(rainTimer);
+      toggle("rain", matrix);
+      $("theme-wada").setAttribute("aria-pressed", !matrix);
+      $("theme-matrix").setAttribute("aria-pressed", matrix);
+      if (matrix) {
+        const vars = { bg: "#020a04", ink: "#c4ffce", accent: "#00e65c", "accent-ink": "#001b08", line: "#1f8f45" };
+        for (const [key, value] of Object.entries(vars)) root.style.setProperty("--" + key, value);
+        palette = ["#00e65c", "#009c3f", "#7dffa6"];
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          for (let i = 0; i < 40; i++) drawRain(); // a still picture
+        } else {
+          rainTimer = setInterval(drawRain, 60);
+        }
+      } else {
+        root.style.removeProperty("--line");
+        applyWada();
+      }
+      try { localStorage.setItem("theme", name); } catch (err) {}
+    }
+
+    let saved = "wada";
+    try { saved = localStorage.getItem("theme") || saved; } catch (err) {}
+    setTheme(saved);
+    $("theme-wada").onclick = () => setTheme("wada");
+    $("theme-matrix").onclick = () => setTheme("matrix");
     function togglePlay() {
       if (video.paused) video.play(); else video.pause();
     }
@@ -393,7 +483,7 @@
     };
     video.onclick = () => $("player").focus();
 
-    $("shuffle").onclick = applyTheme;
+    $("shuffle").onclick = applyWada;
     $("go-share").onclick = () => open("share");
     $("go-watch").onclick = () => open("watch");
     $("back").onclick = () => open("");
